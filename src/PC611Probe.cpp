@@ -63,17 +63,16 @@ bool isPC611(IOPCIDevice *pci) {
 
 #if PC611_BIGSUR_BUILD
 
-// Big Sur-only symbols.  The Big Sur IOPCIFamily exports the five-argument
-// allocator; Monterey changed the C++ signature, so this kext is only injected
-// on Darwin 20.  Weak linkage lets it load even if one symbol is unavailable.
+// Big Sur-only symbols.  IOPCIFamily-370/428 exports the five-argument
+// allocator; Monterey changed the C++ signature, so this variant is gated to
+// Darwin 20 in its Info.plist/config entry.  Strong references are required:
+// OpenCore prelinked injection rejects weak-imported kext symbols.
 extern "C" IOReturn pc611BigSurAllocate(void *controller, IOService *device,
     uint32_t numVectors, uint32_t msiCapability,
     uint64_t *msiAddress, uint32_t *msiData)
-    __asm("__ZN32IOPCIMessagedInterruptController24allocateDeviceInterruptsEP9IOServicejjPyPj")
-    __attribute__((weak_import));
+    __asm("__ZN32IOPCIMessagedInterruptController24allocateDeviceInterruptsEP9IOServicejjPyPj");
 extern "C" IOReturn pc611BigSurDeallocate(void *controller, IOService *device)
-    __asm("__ZN32IOPCIMessagedInterruptController26deallocateDeviceInterruptsEP9IOService")
-    __attribute__((weak_import));
+    __asm("__ZN32IOPCIMessagedInterruptController26deallocateDeviceInterruptsEP9IOService");
 
 // IOPCIDeviceExpansionData layout for macOS 11 (IOPCIFamily-370/428).
 struct PC611BigSurMSIState {
@@ -102,9 +101,6 @@ static_assert(offsetof(PC611BigSurMSIState, msiTable) == 0x28,
 IOReturn reallocateBigSurMSIX(IOPCIDevice *pci) {
     if (pci->getProperty("PC611ProbeBigSurReallocated"))
         return kIOReturnSuccess;
-
-    if (!pc611BigSurAllocate || !pc611BigSurDeallocate)
-        return kIOReturnNotReady;
 
     IOByteCount msixCapability = 0;
     pci->extendedFindPCICapability(kIOPCIMSIXCapability, &msixCapability);
