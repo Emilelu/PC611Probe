@@ -8,23 +8,31 @@
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>PC611Probe</string>
   <key>CFBundlePackageType</key><string>KEXT</string>
-  <key>CFBundleShortVersionString</key><string>1.1.0</string>
-  <key>CFBundleVersion</key><string>1.1.0</string>
+  <key>CFBundleShortVersionString</key><string>1.2.0</string>
+  <key>CFBundleVersion</key><string>1.2.0</string>
   <key>IOKitPersonalities</key>
   <dict>
+    <key>PC611EarlyMSIX</key>
+    <dict>
+      <key>CFBundleIdentifier</key><string>com.yg.PC611Probe</string>
+      <key>IOClass</key><string>PC611EarlyMSIX</string>
+      <key>IOPCIPrimaryMatch</key><string>0x16391C5C</string>
+      <key>IOProbeScore</key><integer>100000</integer>
+      <key>IOProviderClass</key><string>IOPCIDevice</string>
+    </dict>
     <key>PC611Probe</key>
     <dict>
       <key>CFBundleIdentifier</key><string>com.yg.PC611Probe</string>
       <key>IOClass</key><string>PC611Probe</string>
-      <key>IOPCIPrimaryMatch</key><string>0x16391C5C</string>
-      <key>IOProbeScore</key><integer>100000</integer>
-      <key>IOProviderClass</key><string>IOPCIDevice</string>
       <key>IOMatchCategory</key><string>PC611Probe</string>
+      <key>IOProviderClass</key><string>IOResources</string>
+      <key>IOResourceMatch</key><string>IOKit</string>
     </dict>
   </dict>
   <key>OSBundleCompatibleVersion</key><string>1.0.0</string>
   <key>OSBundleLibraries</key>
   <dict>
+    <key>as.vit9696.Lilu</key><string>1.6.1</string>
     <key>com.apple.kpi.bsd</key><string>12.0.0</string>
     <key>com.apple.kpi.iokit</key><string>12.0.0</string>
     <key>com.apple.kpi.libkern</key><string>12.0.0</string>
