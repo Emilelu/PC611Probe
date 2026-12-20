@@ -325,6 +325,11 @@ KernelPatcher::KextInfo nvmeKextInfo {
 IOFilterInterruptEventSource *wrapCreateDeviceInterrupt(
         void *controllerPointer, IOInterruptEventAction action,
         IOFilterInterruptAction filter, IOService *provider) {
+    static uint32_t routeHits = 0;
+    if (ADDPR(selfInstance)) {
+        ADDPR(selfInstance)->setProperty("PC611ProbeRouteHits",
+            static_cast<unsigned long long>(++routeHits), 32);
+    }
     auto controller = reinterpret_cast<IOService *>(controllerPointer);
     IOPCIDevice *pci = nullptr;
     if (controller)
@@ -336,7 +341,12 @@ IOFilterInterruptEventSource *wrapCreateDeviceInterrupt(
     }
 
     // Early probe already handled the normal case; only act when it did not.
+    // Remove built-in again even if early probe was skipped, so a failure can
+    // only deactivate the controller instead of panicking in FatalHandling.
+    pci->removeProperty("built-in");
+
     if (!isApplied(pci)) {
+        IOLog("PC611Probe: early probe missed, applying MSI-X in runtime route\n");
         const IOReturn result = applyModernMSIX(pci, true);
         pci->setProperty("PC611ProbeRouteResult",
             static_cast<unsigned long long>(static_cast<uint32_t>(result)), 32);
@@ -367,9 +377,10 @@ void processNVMeKext(void *, KernelPatcher &patcher, size_t index,
         return;
 
     const int major = version_major;
-    // Runtime fallback is only for Darwin 21-24; on 25+ the early probe is
-    // the validated path and the controller flag layout is not used.
-    if (major < 21 || major > 24)
+    // Runtime fallback for Darwin 21+ (CreateDeviceInterrupt is exported on
+    // Darwin 23+, located by pattern on 21-22).  It acts only if the early
+    // probe did not manage to resolve MSI-X first.
+    if (major < 21)
         return;
 
     KernelPatcher::RouteRequest request {
@@ -383,17 +394,19 @@ void processNVMeKext(void *, KernelPatcher &patcher, size_t index,
         if (!KernelPatcher::findPattern(kLegacyCreateDeviceInterruptPattern,
                 nullptr, sizeof(kLegacyCreateDeviceInterruptPattern),
                 reinterpret_cast<const void *>(address), size, &offset)) {
-            SYSLOG("probe", "failed to locate legacy CreateDeviceInterrupt");
+            IOLog("PC611Probe: failed to locate legacy CreateDeviceInterrupt\n");
             return;
         }
         request.from = address + offset;
     }
 
     if (!patcher.routeMultiple(index, &request, 1)) {
-        SYSLOG("probe", "failed to install PC611 interrupt compatibility route");
+        IOLog("PC611Probe: failed to install runtime route (darwin=%d)\n", major);
         return;
     }
-    SYSLOG("probe", "PC611 runtime interrupt route installed");
+    IOLog("PC611Probe: runtime route installed (darwin=%d)\n", major);
+    if (ADDPR(selfInstance))
+        ADDPR(selfInstance)->setProperty("PC611ProbeRouteInstalled", true);
 }
 
 #endif // PC611_BIGSUR_BUILD
@@ -425,8 +438,10 @@ IOService *PC611EarlyMSIX::probe(IOService *provider, SInt32 *score) {
     if (darwinMajor < 21)
         return nullptr;
 
-    IOReturn result = applyModernMSIX(pci, false);
     pci->removeProperty("built-in");
+    IOReturn result = applyModernMSIX(pci, false);
+    IOLog("PC611Probe: early probe darwin=%d result=0x%x applied=%d\n", darwinMajor,
+        static_cast<uint32_t>(result), result == kIOReturnSuccess ? 1 : 0);
     if (!pci->getProperty("PC611ProbeDarwin"))
         pci->setProperty("PC611ProbeDarwin", static_cast<unsigned long long>(darwinMajor), 32);
     pci->setProperty("PC611ProbeResult",
