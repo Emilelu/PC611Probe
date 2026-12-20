@@ -49,8 +49,8 @@ PC711Probe 在 PC711 / BC711 / BC511 / PM991 上验证过同一类故障。
 
 ```
 src/PC611Probe.cpp              共享源码（-DPC611_BIGSUR_BUILD=0/1 构建两个变体）
-src/KmodInfo.c                  现代 kext 的 kmod_info（com.yg.PC611Probe）
-src/KmodInfoLegacy.c            Big Sur kext 的 kmod_info（com.yg.PC611ProbeLegacy）
+src/KmodInfo.c                  现代 kext 的 kmod_info（com.emilelu.PC611Probe）
+src/KmodInfoLegacy.c            Big Sur kext 的 kmod_info（com.emilelu.PC611ProbeLegacy）
 Info/PC611Probe-Info.plist
 Info/PC611ProbeLegacy-Info.plist
 Vendor/Lilu/                    Lilu 插件头文件与 plugin_start.cpp（BSD-3-Clause）
@@ -117,7 +117,7 @@ macOS 11 上预期属性为 `PC611ProbeDarwin = 20`、`PC611ProbePath = "bigsur-
 ## 验证状态
 
 - macOS 26.7.4（Darwin 25.6.0，OpenCore 1.0.8，Legion R7000 2020 / Ryzen 7 4800H）：1.1.0（仅早期 probe，无 Lilu）多次重启验证通过。
-- 1.2.0（合并 Lilu 运行时后备）已在另一台 macOS 26.7.3（Darwin 25.6.0，Samsung PM981 启动盘）上构建并启动验证：`com.yg.PC611Probe 1.2.0` 正常加载、依赖 Lilu 1.7.3 解析成功、NVMe 启动盘正常、无新增 panic；该机没有 PC611，1639 路径与运行时路由未触发。
+- 1.2.0（合并 Lilu 运行时后备）已在另一台 macOS 26.7.3（Darwin 25.6.0，Samsung PM981 启动盘）上构建并启动验证：`com.emilelu.PC611Probe 1.2.0` 正常加载、依赖 Lilu 1.7.3 解析成功、NVMe 启动盘正常、无新增 panic；该机没有 PC611，1639 路径与运行时路由未触发。
 - macOS 12–15：代码路径与 26 相同，偏移来自 Apple 开源的 `IOPCIFamily-484/594/617/664/681` 头文件；运行时后备沿用 PC711Probe 在 11–15 上验证过的机制；无对应系统真机测试。
 - macOS 11 Big Sur：按 `IOPCIFamily-370/428` 源码实现，复用 PC711Probe 已验证的 MSI→MSI-X 重分配方案；本机无 macOS 11 环境，未做真机测试。
 - 长期稳定性（连续冷启动、睡眠唤醒、持续读写）尚未做；PC711Probe 时期在旧系统上 Force 版偶发 panic 的现象，可能与 Force 对全部 NVMe 生效及旧系统差异有关，本 kext 只匹配 1639。
