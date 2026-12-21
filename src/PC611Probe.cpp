@@ -496,6 +496,20 @@ IOService *PC611EarlyMSIX::probe(IOService *provider, SInt32 *score) {
         return nullptr;
 
     pci->removeProperty("built-in");
+    if (darwinMajor >= 25) {
+        // Tahoe: do not configure MSI-X from the PCI probe context.  Doing so
+        // can race the shared IOPCIMessagedInterruptController while other PCI
+        // devices (the second NVMe, XHCI) are still resolving interrupts,
+        // which shows up as all of them timing out.  The Lilu route below
+        // runs at IONVMeController::CreateDeviceInterrupt and applies MSI-X
+        // just in time, before the original method calls configureInterrupts.
+        IOLog("PC611Probe: early probe darwin=%d deferring MSI-X to runtime route\n", darwinMajor);
+        pci->setProperty("PC611ProbeDarwin", static_cast<unsigned long long>(darwinMajor), 32);
+        pci->setProperty("PC611ProbePath", "deferred-to-route");
+        pci->setProperty("PC611ProbeApplied", false);
+        nvWriteState("E d25 deferred");
+        return nullptr;
+    }
     IOReturn result = applyModernMSIX(pci, false);
     IOLog("PC611Probe: early probe darwin=%d result=0x%x applied=%d\n", darwinMajor,
         static_cast<uint32_t>(result), result == kIOReturnSuccess ? 1 : 0);
