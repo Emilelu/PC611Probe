@@ -355,6 +355,20 @@ IOFilterInterruptEventSource *wrapCreateDeviceInterrupt(
     auto eventSource = originalCreateDeviceInterrupt ?
         originalCreateDeviceInterrupt(controllerPointer, action, filter, provider) : nullptr;
 
+    // Safety net for Darwin 25: CheckProviderProperties may have already set
+    // the built-in bit (byte 0x190 bit 0x10) before this route runs.  Clear it
+    // so a remaining Identify timeout deactivates the controller instead of
+    // panicking in FatalHandling.
+    if (version_major >= 25) {
+        auto flags = reinterpret_cast<volatile uint8_t *>(controllerPointer) + 0x190;
+        const uint8_t before = *flags;
+        *flags = static_cast<uint8_t>(before & ~0x10);
+        pci->setProperty("PC611ProbeBuiltInFlagBefore",
+            static_cast<unsigned long long>(before), 8);
+        pci->setProperty("PC611ProbeBuiltInFlagAfter",
+            static_cast<unsigned long long>(*flags), 8);
+    }
+
     // Sonoma/Sequoia (Darwin 23-24) still have the legacy MSI-X path bit in
     // IONVMeController.  Clear it after creating the event source.  Darwin 25
     // removed this path, so do not touch the byte there.
