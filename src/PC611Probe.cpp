@@ -46,6 +46,7 @@
 #include <Headers/kern_api.hpp>
 #include <Headers/kern_patcher.hpp>
 #include <Headers/kern_util.hpp>
+#include <Headers/kern_nvram.hpp>
 #include <Headers/plugin_start.hpp>
 #endif
 
@@ -77,6 +78,32 @@ bool isPC611(IOPCIDevice *pci) {
     UInt32 id = pci->extendedConfigRead32(0);
     return (id & 0xffff) == 0x1c5c && (id >> 16) == 0x1639;
 }
+
+#if !PC611_BIGSUR_BUILD
+constexpr const char *kNvramStateKey { NVRAM_PREFIX(NVRAM_APPLE_BOOT_GUID, "PC611ProbeState") };
+constexpr const char *kNvramPrevKey  { NVRAM_PREFIX(NVRAM_APPLE_BOOT_GUID, "PC611ProbePrev") };
+constexpr const char *kNvramLogBegin { NVRAM_PREFIX(NVRAM_APPLE_BOOT_GUID, "PC611ProbeLogBegin") };
+
+bool gPrevSaved = false;
+
+void nvWriteState(const char *state) {
+    NVStorage nv;
+    if (!nv.init())
+        return;
+    if (!gPrevSaved) {
+        uint32_t sz = 0;
+        uint8_t *old = nv.read(kNvramStateKey, sz, NVStorage::OptRaw);
+        if (old && sz > 0)
+            nv.write(kNvramPrevKey, old, sz, NVStorage::OptRaw);
+        if (old)
+            Buffer::deleter(old);
+        gPrevSaved = true;
+    }
+    nv.write(kNvramStateKey, reinterpret_cast<const uint8_t *>(state),
+        static_cast<uint32_t>(strlen(state)), NVStorage::OptRaw);
+    nv.deinit();
+}
+#endif
 
 #if PC611_BIGSUR_BUILD
 
@@ -366,6 +393,12 @@ IOFilterInterruptEventSource *wrapCreateDeviceInterrupt(
             static_cast<unsigned long long>(*flags), 8);
         IOLog("PC611Probe: route target applied=%d builtin=%02x->%02x\n",
             isApplied(pci) ? 1 : 0, before, *flags);
+        {
+            char state[64];
+            snprintf(state, sizeof(state), "R d%d a%d b%02x>%02x",
+                version_major, isApplied(pci) ? 1 : 0, before, *flags);
+            nvWriteState(state);
+        }
     }
 
     auto eventSource = originalCreateDeviceInterrupt ?
@@ -421,6 +454,11 @@ void processNVMeKext(void *, KernelPatcher &patcher, size_t index,
         return;
     }
     IOLog("PC611Probe: runtime route installed (darwin=%d)\n", major);
+    {
+        char state[48];
+        snprintf(state, sizeof(state), "I d%d", major);
+        nvWriteState(state);
+    }
     if (ADDPR(selfInstance))
         ADDPR(selfInstance)->setProperty("PC611ProbeRouteInstalled", true);
 }
@@ -458,6 +496,12 @@ IOService *PC611EarlyMSIX::probe(IOService *provider, SInt32 *score) {
     IOReturn result = applyModernMSIX(pci, false);
     IOLog("PC611Probe: early probe darwin=%d result=0x%x applied=%d\n", darwinMajor,
         static_cast<uint32_t>(result), result == kIOReturnSuccess ? 1 : 0);
+    {
+        char state[64];
+        snprintf(state, sizeof(state), "E d%d r%x a%d",
+            darwinMajor, static_cast<uint32_t>(result), result == kIOReturnSuccess ? 1 : 0);
+        nvWriteState(state);
+    }
     if (!pci->getProperty("PC611ProbeDarwin"))
         pci->setProperty("PC611ProbeDarwin", static_cast<unsigned long long>(darwinMajor), 32);
     pci->setProperty("PC611ProbeResult",
