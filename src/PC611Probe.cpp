@@ -101,6 +101,7 @@ void nvWriteState(const char *state) {
     }
     nv.write(kNvramStateKey, reinterpret_cast<const uint8_t *>(state),
         static_cast<uint32_t>(strlen(state)), NVStorage::OptRaw);
+    nv.sync();
     nv.deinit();
 }
 #endif
