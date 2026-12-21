@@ -9,7 +9,7 @@ SDK="${SDK:-$(xcrun --sdk macosx --show-sdk-path)}"
 KERNEL_HEADERS="$SDK/System/Library/Frameworks/Kernel.framework/Headers"
 LILU="$ROOT/Vendor/Lilu"
 BUILD="$ROOT/build"
-VERSION="${VERSION:-1.2.4}"
+VERSION="${VERSION:-1.2.5}"
 
 mkdir -p "$BUILD/include/IOKit/pci" "$BUILD/obj"
 

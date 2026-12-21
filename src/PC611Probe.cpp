@@ -80,9 +80,9 @@ bool isPC611(IOPCIDevice *pci) {
 }
 
 #if !PC611_BIGSUR_BUILD
-constexpr const char *kNvramStateKey { NVRAM_PREFIX(NVRAM_APPLE_BOOT_GUID, "PC611ProbeState") };
-constexpr const char *kNvramPrevKey  { NVRAM_PREFIX(NVRAM_APPLE_BOOT_GUID, "PC611ProbePrev") };
-constexpr const char *kNvramLogBegin { NVRAM_PREFIX(NVRAM_APPLE_BOOT_GUID, "PC611ProbeLogBegin") };
+constexpr const char *kNvramStateKey { "PC611ProbeState" };
+constexpr const char *kNvramPrevKey  { "PC611ProbePrev" };
+constexpr const char *kNvramLogBegin { "PC611ProbeLogBegin" };
 
 bool gPrevSaved = false;
 
