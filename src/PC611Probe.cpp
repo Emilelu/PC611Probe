@@ -86,6 +86,9 @@ constexpr const char *kNvramLogBegin { "PC611ProbeLogBegin" };
 
 bool gPrevSaved = false;
 
+// Keep NVRAM writes synchronous and minimal.  NVStorage::sync() must NOT be
+// called from this early kext-load / probe context: it page-faults on macOS 26.
+// The plain variable write is persisted by IODTNVRAM without an explicit sync.
 void nvWriteState(const char *state) {
     NVStorage nv;
     if (!nv.init())
@@ -101,7 +104,6 @@ void nvWriteState(const char *state) {
     }
     nv.write(kNvramStateKey, reinterpret_cast<const uint8_t *>(state),
         static_cast<uint32_t>(strlen(state)), NVStorage::OptRaw);
-    nv.sync();
     nv.deinit();
 }
 #endif
